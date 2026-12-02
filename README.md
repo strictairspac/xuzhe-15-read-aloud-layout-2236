@@ -35,6 +35,17 @@ docker compose up -d --build --wait
 
 这些身份用于离线演示流程和页面权限。同一浏览器站点上的人可通过页面切换身份，生产部署需要另行引入身份验证才能强制实施访问控制。
 
+## 周六领读台（`/reading`）
+
+周六活动室没有网络，领读平板提前打开「周六领读」页面，用编辑发来的交接凭证开场：
+
+- 签发凭证在导出时内嵌 `run.script`：按签发时的断句逐行成为提示，并固定每处留时（字量÷字速、标点停顿、换气、问答接话）。领读页也兼容没有 `script` 的旧凭证，会用演算参数与结论断句还原节拍；同时接受 `{ cues: [...] }` 等常见 JSON 形状，显式 `dwellMs`/`duration` 等时长字段优先。
+- 打开凭证即从第一处提示按签发留时倒计时，到点自动确认并进入下一处；领读人可随时点「确认本处，继续下一处」提前推进，也可在恢复后「按签发留时开始计时」。
+- 计时以截止时间戳（`startedAt + dwellMs`）推算，问答时切到后台再回来，按剩余墙钟时间继续，不受定时器节流影响。
+- 每次确认都把提示 id 写入 `localStorage`（键 `xuzhe-15-read-aloud-layout:reading-session:v1`，凭证完整随会话保存）。意外中断、刷新或重开页面后，恢复到第一处未确认的提示；中断期间已等待时长无法折算，页面不擅自续跑倒计时，由领读人决定何时往下走。
+- 正在领读时误开另一份凭证只会弹出拦截提示，绝不覆盖当前进度；重试打开同一份凭证（内容指纹相同）也原样保留进度。只有勾选确认并「改用新凭证」，或在上一轮完成后打开新凭证，才会开始新会话；「重新开始本凭证」是唯一的显式重置入口。
+- 页面全部资源随构建产物本地提供，凭证读取与进度保存均不发起网络请求；导航中的「周六领读」、`/reader`、`/saturday` 等别名都指向领读台。
+
 ## 业务演练
 
 1. 周五 16:20 从《小伞沿河走》手稿录入 6 个段落。
@@ -48,4 +59,4 @@ docker compose up -d --build --wait
 
 Vue 3, TypeScript, Naive UI, Pinia, Vue Router, Vite, Web Storage, NGINX, Docker Compose
 
-`src/domain/` 保存业务字段、演示资料、方案和算法。 `src/core/` 管理前端存储、校验和导出，`src/pages/` 提供 4 个路由页面。页面组件和主题分别位于 `src/components/` 与 `src/styles/`。
+`src/domain/` 保存业务字段、演示资料、方案和算法（含 `script.ts` 凭证节拍清单）。 `src/core/` 管理前端存储、校验、导出、凭证解析（`credential.ts`）与领读会话（`readingSession.ts`），`src/composables/useReadingPlayer.ts` 驱动领读台计时与恢复；`src/pages/` 提供 5 个路由页面（4 个编排模块加 `Reading.vue` 周六领读台）。页面组件和主题分别位于 `src/components/` 与 `src/styles/`（领读台样式在 `reading.css`）。

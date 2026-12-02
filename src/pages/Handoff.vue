@@ -36,6 +36,7 @@ function choose(id: string) {
           <div class="actions action-row">
             <AppButton v-if="!signed" primary :disabled="app.state.role !== 'reviewer'" @click="error = workspace.sign(run.id, note)">{{ meta.handoff }}</AppButton>
             <AppButton :disabled="!signed || app.state.role === 'reader'" @click="exportHandoff(run, signed)">导出凭证</AppButton>
+            <RouterLink class="app-link" to="/reading">到周六领读页打开凭证 →</RouterLink>
           </div>
           <p v-if="error" class="feedback" role="alert">{{ error }}</p>
           <p v-if="!signed && app.state.role !== 'reviewer'">请切换到复核员签发。</p>

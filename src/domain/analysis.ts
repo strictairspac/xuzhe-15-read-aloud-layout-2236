@@ -1,14 +1,20 @@
 import type { Item, Parameters, Result } from '../core/types'
 
-const readableLength = (text: string) => [...text].filter(letter => /[\p{L}\p{N}]/u.test(letter)).length
+export const readableLength = (text: string) => [...text].filter(letter => /[\p{L}\p{N}]/u.test(letter)).length
 const clean = (value: string | number | undefined, fallback: number, min: number, max: number) => {
   const numeric = Number(value)
   return Number.isFinite(numeric) ? Math.min(max, Math.max(min, numeric)) : fallback
 }
-const stop = /[。！？!?；;]$/u
-const pause = /[，、：,:]$/u
+const STOP_PUNCT = /[。！？!?；;]/u
+const PAUSE_PUNCT = /[，、：:]/u
 
-function linesFor(text: string, width: number): string[] {
+/** 单行内标点带来的停顿秒数：句末标点 0.8s，句中停顿标点 0.28s。 */
+export function punctuationSeconds(line: string): number {
+  return [...line].reduce((wait, letter) => wait + (STOP_PUNCT.test(letter) ? 0.8 : PAUSE_PUNCT.test(letter) ? 0.28 : 0), 0)
+}
+
+/** 按推荐行宽做动态规划，把不可拆意群枚举成带断句的领读行。 */
+export function segmentLines(text: string, width: number): string[] {
   const phrases = text.split(/[|｜]/u).filter(group => group.trim())
   const lengths = phrases.map(readableLength)
   const prefix = [0]
@@ -25,7 +31,7 @@ function linesFor(text: string, width: number): string[] {
       const breakWord = phrases[end - 1].trimEnd()
       const over = Math.max(0, length - width)
       const balance = (length - ideal) ** 2 * (last ? 0.22 : 1)
-      const interruption = last || stop.test(breakWord) ? 0 : pause.test(breakWord) ? 1 : 6
+      const interruption = last || /[。！？!?；;]$/u.test(breakWord) ? 0 : /[，、：:]$/u.test(breakWord) ? 1 : 6
       const widowed = last && start > 0 && length < width * 0.35 ? 9 : 0
       const total = balance + 16 * over ** 2 + interruption + widowed + 4 + cost[end]
       if (total >= cost[start]) continue
@@ -46,11 +52,10 @@ export function evaluate(items: Item[], parameters: Parameters): Result {
   const breath = clean(parameters.breath, 0.6, 0, 5)
   const response = clean(parameters.response, 3, 0, 30)
   const entries = [...items].sort((a, b) => Number(a.values.order) - Number(b.values.order)).map(item => {
-    const lines = linesFor(String(item.values.text ?? ''), width)
+    const lines = segmentLines(String(item.values.text ?? ''), width)
     const over = lines.filter(line => readableLength(line) > width).length
     const duration = lines.reduce((sum, line) => {
-      const punctuation = [...line].reduce((wait, letter) => wait + (stop.test(letter) ? 0.8 : pause.test(letter) ? 0.28 : 0), 0)
-      return sum + readableLength(line) * 60 / speed + punctuation
+      return sum + readableLength(line) * 60 / speed + punctuationSeconds(line)
     }, 0) + Math.max(0, lines.length - 1) * breath + (item.values.voices === '问答' && lines.length ? response : 0)
     return {item, lines, over, duration}
   })
